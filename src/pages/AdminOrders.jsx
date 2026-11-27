@@ -8,8 +8,7 @@ import { Loader2, ListOrdered, Search, Calendar, CheckCircle2 } from "lucide-rea
 import { cn } from "@/lib/utils";
 import { useNavigate } from "react-router-dom";
 import { useToast } from "@/components/ui/use-toast";
-import { makassarDateKey, makassarToday } from "@/lib/dateKey";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { makassarDateKey } from "@/lib/dateKey";
 import { listAdminUsers } from "@/lib/adminUsers";
 
 const STATUS_FILTERS = [
@@ -27,7 +26,8 @@ export default function AdminOrders() {
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("all");
   const [search, setSearch] = useState("");
-  const [date, setDate] = useState(makassarToday());
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [completingId, setCompletingId] = useState(null);
   const navigate = useNavigate();
   const { toast } = useToast();
@@ -77,33 +77,34 @@ export default function AdminOrders() {
     return m;
   }, [orders]);
 
-  const dateOptions = useMemo(() => {
-    const s = new Set();
-    for (const o of orders) s.add(orderDay[o.id]);
-    s.add(makassarToday());
-    return [...s].sort().reverse();
-  }, [orders, orderDay]);
-
   const filtered = useMemo(() => {
     return orders.
     filter((o) => status === "all" ? true : o.status === status).
-    filter((o) => date === "all" ? true : orderDay[o.id] === date).
+    filter((o) => (dateFrom ? orderDay[o.id] >= dateFrom : true)).
+    filter((o) => (dateTo ? orderDay[o.id] <= dateTo : true)).
     filter((o) => {
       if (!search) return true;
       const q = search.toLowerCase();
+      const driver = userMap[o.driver_id];
       return (
         (o.store_name || "").toLowerCase().includes(q) ||
         (o.destination_address || "").toLowerCase().includes(q) ||
-        (o.id || "").toLowerCase().includes(q));
+        (o.id || "").toLowerCase().includes(q) ||
+        (driver?.full_name || "").toLowerCase().includes(q) ||
+        (driver?.email || "").toLowerCase().includes(q));
 
     });
-  }, [orders, status, search, date, orderDay]);
+  }, [orders, status, search, dateFrom, dateTo, orderDay, userMap]);
 
   const typeLabel = (t) => t === "food" ? "Makanan" : t === "goods" ? "Barang" : "Orang";
   const methodLabel = (m) => (m || "cash").toUpperCase();
   const timeLabel = (o) =>
     new Date(o.created_date).toLocaleTimeString("id-ID", {
       hour: "2-digit", minute: "2-digit", timeZone: "Asia/Makassar"
+    });
+  const dateLabel = (o) =>
+    new Date(o.created_date).toLocaleDateString("id-ID", {
+      day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Makassar"
     });
 
   return (
@@ -126,26 +127,40 @@ export default function AdminOrders() {
             </button>
           )}
         </div>
-        <Select value={date} onValueChange={setDate}>
-          <SelectTrigger className="w-[160px]">
-            <Calendar className="w-3.5 h-3.5 text-muted-foreground mr-1" />
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">Semua tanggal</SelectItem>
-            {dateOptions.map((d) => (
-              <SelectItem key={d} value={d}>
-                {new Date(d + "T00:00:00").toLocaleDateString("id-ID", { day: "2-digit", month: "short", year: "numeric" })}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-2 rounded-xl border border-input bg-card px-3 py-2">
+          <Calendar className="w-4 h-4 text-muted-foreground shrink-0" />
+          <input
+            type="date"
+            value={dateFrom}
+            max={dateTo || undefined}
+            onChange={(e) => setDateFrom(e.target.value)}
+            aria-label="Dari tanggal"
+            className="bg-transparent text-sm outline-none w-[125px]"
+          />
+          <span className="text-xs text-muted-foreground">s/d</span>
+          <input
+            type="date"
+            value={dateTo}
+            min={dateFrom || undefined}
+            onChange={(e) => setDateTo(e.target.value)}
+            aria-label="Sampai tanggal"
+            className="bg-transparent text-sm outline-none w-[125px]"
+          />
+          {(dateFrom || dateTo) && (
+            <button
+              onClick={() => { setDateFrom(""); setDateTo(""); }}
+              className="text-xs font-semibold text-muted-foreground hover:text-foreground whitespace-nowrap"
+            >
+              Reset
+            </button>
+          )}
+        </div>
         <div className="flex items-center gap-2 rounded-xl border border-input bg-card px-3 py-2 flex-1 min-w-[180px]">
           <Search className="w-4 h-4 text-muted-foreground" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari toko, tujuan, ID..."
+            placeholder="Cari toko, tujuan, ID, nama driver..."
             className="flex-1 bg-transparent text-sm outline-none" />
           
         </div>
@@ -175,7 +190,7 @@ export default function AdminOrders() {
                       <span className="text-xs px-2 py-0.5 rounded-full bg-secondary text-secondary-foreground">{typeLabel(o.type)}</span>
                       <span className="text-xs px-2 py-0.5 rounded-full bg-primary/10 text-primary font-medium">{o.mode || "hemat"}</span>
                     </div>
-                    <p className="text-xs text-muted-foreground mt-0.5">Dibuat {timeLabel(o)}</p>
+                    <p className="text-xs text-muted-foreground mt-0.5">Dibuat {dateLabel(o)} • {timeLabel(o)}</p>
                     <p className="font-semibold truncate mt-0.5">{o.store_name || "Pesanan"}</p>
                      <p className="text-sm text-muted-foreground truncate mt-0.5">→ {shortAddress(o.destination_address)}</p>
                   </div>
