@@ -8,8 +8,9 @@
 let stack = [];
 
 export function recordLocation(idx, pathname) {
-  if (idx == null) {
-    // Fresh document (app start / full reload) — history starts at this entry.
+  if (!Number.isInteger(idx) || idx < 0) {
+    // Fresh document (app start / full reload) or a history state without a
+    // usable index — treat this entry as the start of the stack.
     stack = [pathname];
     return;
   }

@@ -3,7 +3,7 @@ import { useAuth } from "@/lib/AuthContext";
 import S from "@/lib/supabaseEntities";
 import { subscribeOrder } from "@/lib/realtime";
 import { base44 } from "@/api/base44Client";
-import { Loader2, Send, Clock, ImagePlus } from "lucide-react";
+import { Loader2, Send, Clock, ImagePlus, Camera } from "lucide-react";
 import { useToast } from "@/components/ui/use-toast";
 import { compressImage } from "@/lib/compressImage";
 import ChatImage from "@/components/chat/ChatImage";
@@ -18,7 +18,8 @@ export default function OrderChat({ order }) {
   const [uploading, setUploading] = useState(false);
   const [pending, setPending] = useState(null); // optimistic message
   const scrollRef = useRef(null);
-  const fileRef = useRef(null);
+  const cameraRef = useRef(null);
+  const galleryRef = useRef(null);
 
   async function load() {
     try {
@@ -87,7 +88,7 @@ export default function OrderChat({ order }) {
 
   async function sendImage(e) {
     const file = e.target.files?.[0];
-    if (fileRef.current) fileRef.current.value = "";
+    e.target.value = "";
     if (!file) return;
     setUploading(true);
     const senderRole = order.created_by_id === user?.id ? "user" : (order.driver_id === user?.id ? "driver" : "admin");
@@ -173,7 +174,15 @@ export default function OrderChat({ order }) {
 
       <div className="flex items-center gap-2">
         <input
-          ref={fileRef}
+          ref={cameraRef}
+          type="file"
+          accept="image/*"
+          capture="environment"
+          onChange={sendImage}
+          className="hidden"
+        />
+        <input
+          ref={galleryRef}
           type="file"
           accept="image/*"
           onChange={sendImage}
@@ -181,12 +190,23 @@ export default function OrderChat({ order }) {
         />
         <button
           type="button"
-          onClick={() => fileRef.current?.click()}
+          onClick={() => cameraRef.current?.click()}
           disabled={uploading}
           className="shrink-0 w-10 h-10 rounded-xl bg-secondary text-secondary-foreground flex items-center justify-center disabled:opacity-50 hover:opacity-90"
-          aria-label="Kirim foto"
+          title="Ambil foto"
+          aria-label="Ambil foto"
         >
-          {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <ImagePlus className="w-5 h-5" />}
+          {uploading ? <Loader2 className="w-5 h-5 animate-spin" /> : <Camera className="w-5 h-5" />}
+        </button>
+        <button
+          type="button"
+          onClick={() => galleryRef.current?.click()}
+          disabled={uploading}
+          className="shrink-0 w-10 h-10 rounded-xl bg-secondary text-secondary-foreground flex items-center justify-center disabled:opacity-50 hover:opacity-90"
+          title="Pilih dari galeri"
+          aria-label="Pilih dari galeri"
+        >
+          <ImagePlus className="w-5 h-5" />
         </button>
         <input
           value={text}
